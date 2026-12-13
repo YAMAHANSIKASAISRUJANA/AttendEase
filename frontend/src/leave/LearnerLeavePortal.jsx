@@ -222,9 +222,11 @@ export function LearnerLogin() {
           </form>
 
           <div className="auth-card-footer portal-links-footer">
+            <Link to="/">Role Selection</Link>
+            <span>·</span>
             <Link to="/trainer/login">Trainer Login</Link>
             <span>·</span>
-            <Link to="/admin/login">Admin Leave Management</Link>
+            <Link to="/admin/login">Admin Console</Link>
           </div>
         </section>
       </div>
@@ -366,7 +368,7 @@ function LearnerLeavePortal() {
 
   function handleLogout() {
     clearLearnerSession();
-    navigate("/learner/login", { replace: true });
+    navigate("/", { replace: true });
   }
 
   const displayName = learner?.name || cachedUser?.name || "Learner";

@@ -5,6 +5,7 @@ from flask_cors import CORS
 from routes.auth_routes import auth_bp
 from routes.trainer_routes import trainer_bp
 from routes.leave_routes import learner_bp, admin_leave_bp
+from routes.admin_routes import admin_bp
 
 # 1. Create Flask application first
 app = Flask(__name__)
@@ -22,6 +23,7 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(trainer_bp)
 app.register_blueprint(learner_bp)
 app.register_blueprint(admin_leave_bp)
+app.register_blueprint(admin_bp)
 
 
 # 4. Root route

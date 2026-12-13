@@ -83,6 +83,8 @@ CREATE TABLE IF NOT EXISTS batches (
     batch_id INT AUTO_INCREMENT PRIMARY KEY,
     phase_id INT NOT NULL,
     batch_name VARCHAR(50) NOT NULL,
+    batch_code VARCHAR(50) UNIQUE,
+    course_name VARCHAR(120),
     start_date DATE,
     end_date DATE,
     is_active BOOLEAN DEFAULT TRUE,
@@ -469,6 +471,22 @@ JOIN trainers t ON tb.trainer_id = t.trainer_id
 JOIN users u ON t.user_id = u.user_id
 JOIN batches b ON tb.batch_id = b.batch_id
 JOIN phases p ON b.phase_id = p.phase_id;
+
+-- ============================================================
+-- 18. ADMIN ACTIVITY LOG
+-- Records administrative actions across batches, trainers,
+-- learners, and leave governance
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS activity_log (
+    activity_id INT AUTO_INCREMENT PRIMARY KEY,
+    actor_user_id INT NULL,
+    message VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (actor_user_id) REFERENCES users(user_id)
+        ON DELETE SET NULL
+);
 
 -- ============================================================
 -- END OF DATABASE SCHEMA

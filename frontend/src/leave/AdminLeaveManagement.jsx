@@ -10,7 +10,6 @@ import {
   Loader2,
   Lock,
   LogIn,
-  LogOut,
   Mail,
   PlusCircle,
   Search,
@@ -18,6 +17,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import AdminLayout from "../admin/AdminLayout";
 import {
   clearAdminSession,
   createOfficialLeavePermission,
@@ -26,13 +26,12 @@ import {
   fetchAdminLeaveRequests,
   fetchOfficialLeavePermissions,
   getAdminToken,
-  getAdminUser,
   loginAdmin,
   setAdminSession,
 } from "./leaveApi";
 import "../trainer/trainer.css";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
 
 function getTodayLocalIso() {
   const now = new Date();
@@ -107,7 +106,7 @@ export function AdminLogin() {
         return;
       }
       setAdminSession(data.token, data.user || null);
-      navigate("/admin/leaves", { replace: true });
+      navigate("/admin", { replace: true });
     } catch (err) {
       setServerError(err?.message || "Unable to sign in.");
     } finally {
@@ -136,10 +135,11 @@ export function AdminLogin() {
 
         <section className="trainer-auth-card">
           <div className="auth-card-head">
-            <h2>Admin Leave Management Sign In</h2>
+            <h2>Admin Console Sign In</h2>
             <p>
-              Sign in with an authorized Admin account to approve/reject learner
-              leave requests and record official Ravi Kanth Sir permissions.
+              Sign in with an authorized Admin account to manage batches,
+              trainers, learners, leave approvals, and official Ravi Kanth Sir
+              permissions.
             </p>
           </div>
 
@@ -223,6 +223,8 @@ export function AdminLogin() {
           </form>
 
           <div className="auth-card-footer portal-links-footer">
+            <Link to="/">Role Selection</Link>
+            <span>·</span>
             <Link to="/trainer/login">Trainer Login</Link>
             <span>·</span>
             <Link to="/learner/login">Learner Leave Portal</Link>
@@ -236,7 +238,6 @@ export function AdminLogin() {
 function AdminLeaveManagement() {
   const navigate = useNavigate();
   const [todayIso] = useState(() => getTodayLocalIso());
-  const cachedAdmin = getAdminUser();
 
   const [activeTab, setActiveTab] = useState("requests");
   const [leaveRequests, setLeaveRequests] = useState([]);
@@ -412,46 +413,11 @@ function AdminLeaveManagement() {
     }
   }
 
-  function handleLogout() {
-    clearAdminSession();
-    navigate("/admin/login", { replace: true });
-  }
-
   return (
-    <div className="portal-shell">
-      <header className="trainer-topbar">
-        <div className="topbar-left">
-          <div className="topbar-logo-compact">
-            <div className="brand-mark small" aria-hidden="true">
-              <GraduationCap size={16} />
-            </div>
-            <span>Calibo AttendEase</span>
-          </div>
-          <div className="topbar-title-group">
-            <h1 className="topbar-title">Leave Management &amp; Official Approvals</h1>
-            <span className="topbar-subtitle">
-              Authorized staff review &amp; Ravi Kanth Sir official permissions
-            </span>
-          </div>
-        </div>
-
-        <div className="topbar-right">
-          <div className="portal-user-pill">
-            <strong>{cachedAdmin?.name || "Admin"}</strong>
-            <span>ADMIN</span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline"
-            onClick={handleLogout}
-          >
-            <LogOut size={15} />
-            <span>Logout</span>
-          </button>
-        </div>
-      </header>
-
-      <main className="trainer-main">
+    <AdminLayout
+      title="Leave Management & Official Approvals"
+      subtitle="Authorized staff review & Ravi Kanth Sir official permissions"
+    >
         <section className="page-intro-card">
           <div>
             <span className="page-eyebrow">Authorized Leave Governance</span>
@@ -793,8 +759,6 @@ function AdminLeaveManagement() {
             </article>
           </section>
         )}
-      </main>
-
       {decisionTarget && (
         <div
           className="trainer-modal-overlay"
@@ -856,7 +820,7 @@ function AdminLeaveManagement() {
           </div>
         </div>
       )}
-    </div>
+    </AdminLayout>
   );
 }
 

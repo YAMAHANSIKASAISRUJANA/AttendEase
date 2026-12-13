@@ -107,8 +107,8 @@ export function normalizeApiError(error, endpointLabel) {
         data?.error ||
         data?.message ||
         (status === 401
-          ? "Authentication required. Please sign in with a Trainer account."
-          : "Access denied. Only authorized Trainers can access this resource."),
+          ? "Authentication required. Please sign in again."
+          : "Access denied. You do not have permission to access this resource."),
     };
   }
 

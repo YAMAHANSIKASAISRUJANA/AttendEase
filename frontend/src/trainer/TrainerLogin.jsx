@@ -14,7 +14,7 @@ import {
 import { loginTrainer, setAuthSession } from "./services/trainerApi";
 import "./trainer.css";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LOGIN_ID_PATTERN = /^[^\s@]+@[^\s@]+$/;
 
 function TrainerLogin() {
   const navigate = useNavigate();
@@ -37,9 +37,9 @@ function TrainerLogin() {
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail) {
-      errors.email = "Email address is required.";
-    } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      errors.email = "Enter a valid email address.";
+      errors.email = "Email or login ID is required.";
+    } else if (!LOGIN_ID_PATTERN.test(trimmedEmail)) {
+      errors.email = "Enter a valid email or login ID (e.g., name@123).";
     }
 
     if (!password) {
@@ -120,7 +120,7 @@ function TrainerLogin() {
 
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
             <div className="auth-field">
-              <label htmlFor="trainer-email">Email Address</label>
+              <label htmlFor="trainer-email">Email or Login ID</label>
               <div
                 className={`auth-input-wrap ${
                   fieldErrors.email ? "has-error" : ""
@@ -130,9 +130,10 @@ function TrainerLogin() {
                 <input
                   id="trainer-email"
                   name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="trainer@calibo.ai"
+                  type="text"
+                  inputMode="email"
+                  autoComplete="username"
+                  placeholder="trainer@calibo.ai or karunakar@123"
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
@@ -222,9 +223,11 @@ function TrainerLogin() {
               Protected by JWT Role-Based Access Control · Trainer accounts only
             </span>
             <div className="portal-links-footer" style={{ marginTop: 8 }}>
+              <Link to="/">Role Selection</Link>
+              <span>·</span>
               <Link to="/learner/login">Learner Leave Portal</Link>
               <span>·</span>
-              <Link to="/admin/login">Admin Leave Management</Link>
+              <Link to="/admin/login">Admin Console</Link>
             </div>
           </div>
         </section>

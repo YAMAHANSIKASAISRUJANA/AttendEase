@@ -15,6 +15,11 @@ import TrainerLeaveRequests from "./trainer/TrainerLeaveRequests";
 import TrainerLogin from "./trainer/TrainerLogin";
 import LearnerLeavePortal, { LearnerLogin } from "./leave/LearnerLeavePortal";
 import AdminLeaveManagement, { AdminLogin } from "./leave/AdminLeaveManagement";
+import AdminDashboard from "./admin/AdminDashboard";
+import AdminBatches from "./admin/AdminBatches";
+import AdminTrainers from "./admin/AdminTrainers";
+import AdminLearners from "./admin/AdminLearners";
+import WelcomePage from "./WelcomePage";
 import { getAuthToken } from "./trainer/services/trainerApi";
 import { getAdminToken, getLearnerToken } from "./leave/leaveApi";
 
@@ -62,7 +67,7 @@ function AdminProtectedRoute({ children }) {
 
 function AdminPublicRoute({ children }) {
   if (getAdminToken()) {
-    return <Navigate to="/admin/leaves" replace />;
+    return <Navigate to="/admin" replace />;
   }
   return children;
 }
@@ -71,7 +76,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/trainer" replace />} />
+        <Route path="/" element={<WelcomePage />} />
         <Route
           path="/login"
           element={<Navigate to="/trainer/login" replace />}
@@ -157,6 +162,38 @@ function App() {
           }
         />
         <Route
+          path="/admin"
+          element={
+            <AdminProtectedRoute>
+              <AdminDashboard />
+            </AdminProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/batches"
+          element={
+            <AdminProtectedRoute>
+              <AdminBatches />
+            </AdminProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/trainers"
+          element={
+            <AdminProtectedRoute>
+              <AdminTrainers />
+            </AdminProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/learners"
+          element={
+            <AdminProtectedRoute>
+              <AdminLearners />
+            </AdminProtectedRoute>
+          }
+        />
+        <Route
           path="/admin/leaves"
           element={
             <AdminProtectedRoute>
@@ -164,7 +201,7 @@ function App() {
             </AdminProtectedRoute>
           }
         />
-        <Route path="*" element={<Navigate to="/trainer" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );

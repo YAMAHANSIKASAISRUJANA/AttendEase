@@ -88,7 +88,7 @@ function TrainerLayout({
     clearAuthSession();
     setProfileMenuOpen(false);
     setSidebarOpen(false);
-    navigate("/trainer/login", { replace: true });
+    navigate("/", { replace: true });
   }
 
   return (
