@@ -39,16 +39,16 @@ holidays ──> optional FK to batches (NULL = academy-wide holiday)
 2. **`users`**: Shared authentication and identity table (`role_id` → `roles.id`, `UNIQUE (email)`). Stores `password_hash` only (never plain-text passwords).
 3. **`trainers`**: Trainer profile metadata linked 1-to-1 with `users` (`UNIQUE (user_id)`, `UNIQUE (employee_code)`).
 4. **`batches`**: Training cohorts managed by Admin (`UNIQUE (batch_code)`, `CHECK (end_date >= start_date)`).
-5. **`trainer_batches`**: Many-to-many assignment table mapping trainers to batches (`UNIQUE (trainer_id, batch_id)`), with `is_primary` and `is_active` flags.
+5. **`trainer_batches`**: Many-to-many assignment table mapping trainers to batches (`UNIQUE (trainer_id, batch_id)`), with an `is_active` flag.
 6. **`learners`**: Learner profile linked 1-to-1 with `users` and enrolled in a `batch` (`UNIQUE (user_id)`, `UNIQUE (student_code)`). Includes optional `guardian_name` and `guardian_phone` fields for manual parent follow-up.
-7. **`holidays`**: Academy-wide (`batch_id IS NULL`) and batch-specific (`batch_id` set) non-working days (`UNIQUE (holiday_date, scope_key)`).
+7. **`holidays`**: Academy-wide non-working days (`UNIQUE (holiday_date)`).
 8. **`leave_applications`**: Learner leave requests owned by Member 4 (Leave Management) and read-only for Member 2 (Trainer).
-   - Student submissions always default to `status = 'Pending'` and `approval_source = 'Standard Workflow'` (never auto-approved).
-   - **Official Leave Permission Policy**: Authorized staff can record officially communicated approvals (e.g., approved by **Ravi Kanth Sir**) using `approval_source = 'Official Academy Permission'`, `is_official_permission = 1`, `approved_by_authority`, `official_communication_ref`, and `recorded_by_user_id`.
+   - Student submissions default to `leave_status = 'PENDING'`; admin review stores `reviewed_by`, `reviewed_at`, and `reviewer_remarks`.
+   - **Official Leave Permission Policy**: Officially communicated approvals (e.g., approved by **Ravi Kanth Sir**) are stored separately in `official_leave_permissions`, including `approved_by_name`, `reason`, `approval_reference`, and `recorded_by`.
 9. **`attendance`**: Daily attendance per learner, batch, and date.
    - `UNIQUE (learner_id, batch_id, attendance_date)` prevents duplicate attendance records.
-   - `status`: `Present`, `Absent`, `Late`, `On Leave`.
-   - **Leave Protection**: `leave_application_id` and `is_locked_by_leave` prevent ordinary trainers from overwriting approved leave (including officially recorded Ravi Kanth Sir permissions).
+   - `attendance_status`: `PRESENT`, `ABSENT`, `LATE`, or `ON_LEAVE`.
+   - **Leave Protection**: Trainer routes block corrections when an approved learner leave or official permission covers the attendance date. Approval creates `ON_LEAVE` records only for scheduled/completed batch sessions outside academy holidays, using an active trainer assignment. Existing non-`ON_LEAVE` attendance blocks approval rather than being overwritten. These protections use the leave tables; the current `attendance` schema has no leave foreign-key or lock-flag columns.
    - **Daily Absence Monitoring**: `absence_reason`, `absence_reason_status` (`Unverified`, `Valid`, `Invalid`), `reason_recorded_by`, `reason_recorded_at`.
    - **Punctuality Monitoring**: `late_minutes` and `punctuality_remarks` capture lateness metrics for performance evaluation and Reports.
 10. **`attendance_audit_logs`**: Immutable correction audit trail (`attendance_id`, `learner_id`, `batch_id`, `previous_status`, `new_status`, `correction_reason`, `corrected_by_user_id`, `corrected_by_trainer_id`, `corrected_at`).
@@ -81,8 +81,11 @@ holidays ──> optional FK to batches (NULL = academy-wide holiday)
 - `PATCH /api/trainer/alerts/consecutive-absences/:alertId/follow-up` — Record manual parent-contact follow-up notes.
 - `GET /api/trainer/punctuality` — Late arrival logs and punctuality metrics for assigned batches.
 
-### Member 4 / Member 5 Coordinated Endpoints
-- `POST /api/leaves/official-permission` *(Member 4 / Admin)* — Record officially communicated permission (e.g., approved by Ravi Kanth Sir) and reflect locked `On Leave` in `attendance`.
+### Member 4 Leave Endpoints
+- `PUT /api/admin/leave-requests/:leaveId/decision` *(Admin)* — Record the decision, reviewer, timestamp, and remarks. Approval and its session/holiday-aware `ON_LEAVE` attendance synchronization commit or roll back together.
+- `POST /api/admin/official-leave-permissions` *(Admin)* — Record officially communicated permission (e.g., approved by Ravi Kanth Sir) and synchronize eligible attendance in the same transaction.
+
+### Member 5 Coordinated Endpoints
 - `GET /api/reports/discipline` & `GET /api/reports/punctuality` *(Member 5)* — Aggregate `discipline_records` and `attendance.late_minutes`.
 
 ---

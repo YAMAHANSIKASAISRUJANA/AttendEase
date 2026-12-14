@@ -46,6 +46,116 @@ def _parse_date(raw_value, field_name):
         return None, f"{field_name} is not a valid calendar date."
 
 
+def _sync_leave_attendance(
+    cursor, learner_id, batch_id, start_date, end_date, source, source_id
+):
+    """Create missing ON_LEAVE records for scheduled non-holiday batch sessions."""
+    cursor.execute(
+        """
+        SELECT session_date, trainer_id
+        FROM sessions
+        WHERE batch_id = %s
+          AND session_date BETWEEN %s AND %s
+          AND session_status IN ('SCHEDULED', 'COMPLETED')
+        ORDER BY session_date, session_id
+        FOR UPDATE
+        """,
+        (batch_id, start_date, end_date),
+    )
+    session_trainers = {}
+    for row in cursor.fetchall():
+        session_trainers.setdefault(row["session_date"], []).append(row["trainer_id"])
+    session_dates = set(session_trainers)
+    if not session_dates:
+        return None
+
+    cursor.execute(
+        """
+        SELECT holiday_date
+        FROM holidays
+        WHERE holiday_date BETWEEN %s AND %s
+        FOR UPDATE
+        """,
+        (start_date, end_date),
+    )
+    holiday_dates = {row["holiday_date"] for row in cursor.fetchall()}
+    session_dates.difference_update(holiday_dates)
+    if not session_dates:
+        return None
+
+    cursor.execute(
+        """
+        SELECT trainer_id
+        FROM trainer_batches
+        WHERE batch_id = %s
+          AND is_active = TRUE
+        ORDER BY trainer_id
+        FOR UPDATE
+        """,
+        (batch_id,),
+    )
+    active_trainers = [row["trainer_id"] for row in cursor.fetchall()]
+    if not active_trainers:
+        return (
+            f"Cannot synchronize leave for batch {batch_id}: no active trainer "
+            "is assigned to the scheduled session. The leave was not saved."
+        )
+
+    active_trainer_ids = set(active_trainers)
+    for attendance_date in sorted(session_dates):
+        cursor.execute(
+            """
+            SELECT attendance_id, attendance_status
+            FROM attendance
+            WHERE learner_id = %s
+              AND batch_id = %s
+              AND attendance_date = %s
+            FOR UPDATE
+            """,
+            (learner_id, batch_id, attendance_date),
+        )
+        existing = cursor.fetchone()
+        if existing:
+            if existing["attendance_status"] == "ON_LEAVE":
+                continue
+            return (
+                f"Cannot approve leave for {attendance_date.isoformat()}: "
+                f"attendance is already {existing['attendance_status']}. "
+                "Correct the attendance conflict before approving; no changes were saved."
+            )
+
+        trainer_id = next(
+            (
+                session_trainer_id
+                for session_trainer_id in session_trainers[attendance_date]
+                if session_trainer_id in active_trainer_ids
+            ),
+            active_trainers[0],
+        )
+        cursor.execute(
+            """
+            INSERT INTO attendance (
+                learner_id,
+                batch_id,
+                trainer_id,
+                attendance_date,
+                attendance_status,
+                remarks
+            )
+            VALUES (%s, %s, %s, %s, 'ON_LEAVE', %s)
+            """,
+            (
+                learner_id,
+                batch_id,
+                trainer_id,
+                attendance_date,
+                f"{source} #{source_id}",
+            ),
+        )
+
+    return None
+
+
 # ============================================================
 # LEARNER LEAVE APPLICATION APIs
 # ============================================================
@@ -116,6 +226,7 @@ def submit_learner_leave():
                   AND lb.status = 'ACTIVE'
                   AND b.is_active = TRUE
                 LIMIT 1
+                FOR UPDATE
                 """,
                 (g.learner_id, parsed_batch_id),
             )
@@ -131,6 +242,7 @@ def submit_learner_leave():
                   AND b.is_active = TRUE
                 ORDER BY lb.enrollment_date DESC
                 LIMIT 1
+                FOR UPDATE
                 """,
                 (g.learner_id,),
             )
@@ -149,7 +261,7 @@ def submit_learner_leave():
 
         batch_id = enrollment["batch_id"]
 
-        # Prevent duplicate overlapping PENDING or APPROVED applications.
+        # The enrollment row lock serializes leave submissions and reviews.
         cursor.execute(
             """
             SELECT leave_id, leave_status, start_date, end_date
@@ -173,6 +285,35 @@ def submit_learner_leave():
                             f"You already have a {overlap['leave_status']} leave application "
                             f"(#{overlap['leave_id']}) overlapping {_format_iso(overlap['start_date'])} "
                             f"to {_format_iso(overlap['end_date'])}."
+                        )
+                    }
+                ),
+                409,
+            )
+
+        cursor.execute(
+            """
+            SELECT permission_id, start_date, end_date
+            FROM official_leave_permissions
+            WHERE learner_id = %s
+              AND batch_id = %s
+              AND start_date <= %s
+              AND end_date >= %s
+            LIMIT 1
+            FOR UPDATE
+            """,
+            (g.learner_id, batch_id, end_date, start_date),
+        )
+        permission_overlap = cursor.fetchone()
+        if permission_overlap:
+            connection.rollback()
+            return (
+                jsonify(
+                    {
+                        "error": (
+                            "An official leave permission already covers part of "
+                            f"this date range ({_format_iso(permission_overlap['start_date'])} "
+                            f"to {_format_iso(permission_overlap['end_date'])})."
                         )
                     }
                 ),
@@ -652,6 +793,59 @@ def decide_leave_request(leave_id):
             INNER JOIN phases p ON p.phase_id = b.phase_id
             WHERE la.leave_id = %s
             LIMIT 1
+            """,
+            (leave_id,),
+        )
+        leave_row = cursor.fetchone()
+        if not leave_row:
+            connection.rollback()
+            return jsonify({"error": "Leave application not found."}), 404
+
+        cursor.execute(
+            """
+            SELECT enrollment_id, status
+            FROM learner_batches
+            WHERE learner_id = %s
+              AND batch_id = %s
+            LIMIT 1
+            FOR UPDATE
+            """,
+            (leave_row["learner_id"], leave_row["batch_id"]),
+        )
+        enrollment = cursor.fetchone()
+        if decision == "APPROVED" and (
+            not enrollment or enrollment["status"] != "ACTIVE"
+        ):
+            connection.rollback()
+            return (
+                jsonify(
+                    {
+                        "error": "The learner is no longer actively enrolled in this batch. The leave decision was not saved."
+                    }
+                ),
+                409,
+            )
+
+        cursor.execute(
+            """
+            SELECT
+                la.leave_id,
+                la.learner_id,
+                la.batch_id,
+                la.leave_status,
+                la.start_date,
+                la.end_date,
+                la.leave_reason,
+                u.full_name AS learner_name,
+                b.batch_name,
+                p.phase_name
+            FROM leave_applications la
+            INNER JOIN learners l ON l.learner_id = la.learner_id
+            INNER JOIN users u ON u.user_id = l.user_id
+            INNER JOIN batches b ON b.batch_id = la.batch_id
+            INNER JOIN phases p ON p.phase_id = b.phase_id
+            WHERE la.leave_id = %s
+            LIMIT 1
             FOR UPDATE
             """,
             (leave_id,),
@@ -674,6 +868,91 @@ def decide_leave_request(leave_id):
                 ),
                 409,
             )
+
+        if decision == "APPROVED":
+            cursor.execute(
+                """
+                SELECT leave_id
+                FROM leave_applications
+                WHERE learner_id = %s
+                  AND batch_id = %s
+                  AND leave_id <> %s
+                  AND leave_status = 'APPROVED'
+                  AND start_date <= %s
+                  AND end_date >= %s
+                LIMIT 1
+                FOR UPDATE
+                """,
+                (
+                    leave_row["learner_id"],
+                    leave_row["batch_id"],
+                    leave_id,
+                    leave_row["end_date"],
+                    leave_row["start_date"],
+                ),
+            )
+            overlapping_approval = cursor.fetchone()
+            if overlapping_approval:
+                connection.rollback()
+                return (
+                    jsonify(
+                        {
+                            "error": (
+                                "This application overlaps already approved leave "
+                                f"application #{overlapping_approval['leave_id']}. "
+                                "The decision was not saved."
+                            )
+                        }
+                    ),
+                    409,
+                )
+
+            cursor.execute(
+                """
+                SELECT permission_id
+                FROM official_leave_permissions
+                WHERE learner_id = %s
+                  AND batch_id = %s
+                  AND start_date <= %s
+                  AND end_date >= %s
+                LIMIT 1
+                FOR UPDATE
+                """,
+                (
+                    leave_row["learner_id"],
+                    leave_row["batch_id"],
+                    leave_row["end_date"],
+                    leave_row["start_date"],
+                ),
+            )
+            overlapping_permission = cursor.fetchone()
+            if overlapping_permission:
+                connection.rollback()
+                return (
+                    jsonify(
+                        {
+                            "error": (
+                                "This application overlaps official leave permission "
+                                f"#{overlapping_permission['permission_id']}. "
+                                "The decision was not saved."
+                            )
+                        }
+                    ),
+                    409,
+                )
+
+            sync_error = _sync_leave_attendance(
+                cursor,
+                leave_row["learner_id"],
+                leave_row["batch_id"],
+                leave_row["start_date"],
+                leave_row["end_date"],
+                "Approved leave application",
+                leave_id,
+            )
+            if sync_error:
+                connection.rollback()
+                return jsonify({"error": sync_error}), 409
 
         cursor.execute(
             """
@@ -871,7 +1150,9 @@ def create_official_leave_permission():
             WHERE lb.learner_id = %s
               AND lb.batch_id = %s
               AND lb.status = 'ACTIVE'
+              AND b.is_active = TRUE
             LIMIT 1
+            FOR UPDATE
             """,
             (learner_id, batch_id),
         )
@@ -883,6 +1164,36 @@ def create_official_leave_permission():
                     {"error": "Learner is not actively enrolled in the selected batch."}
                 ),
                 400,
+            )
+
+        cursor.execute(
+            """
+            SELECT leave_id
+            FROM leave_applications
+            WHERE learner_id = %s
+              AND batch_id = %s
+              AND leave_status = 'APPROVED'
+              AND start_date <= %s
+              AND end_date >= %s
+            LIMIT 1
+            FOR UPDATE
+            """,
+            (learner_id, batch_id, end_date, start_date),
+        )
+        overlapping_application = cursor.fetchone()
+        if overlapping_application:
+            connection.rollback()
+            return (
+                jsonify(
+                    {
+                        "error": (
+                            "An approved learner leave application already overlaps "
+                            "this official permission (application "
+                            f"#{overlapping_application['leave_id']})."
+                        )
+                    }
+                ),
+                409,
             )
 
         cursor.execute(
@@ -934,6 +1245,19 @@ def create_official_leave_permission():
             ),
         )
         permission_id = cursor.lastrowid
+        sync_error = _sync_leave_attendance(
+            cursor,
+            learner_id,
+            batch_id,
+            start_date,
+            end_date,
+            "Official leave permission",
+            permission_id,
+        )
+        if sync_error:
+            connection.rollback()
+            return jsonify({"error": sync_error}), 409
+
         connection.commit()
 
         cursor.execute(
