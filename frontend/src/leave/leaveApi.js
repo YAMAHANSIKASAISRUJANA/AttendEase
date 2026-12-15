@@ -91,6 +91,34 @@ export async function loginLearner({ email, password }) {
   }
 }
 
+export async function requestLearnerPasswordReset({ email }) {
+  const endpoint = "/api/auth/forgot-password";
+  try {
+    const res = await learnerHttp.post(endpoint, { email });
+    return res.data;
+  } catch (err) {
+    throw normalizeApiError(err, `POST ${endpoint}`);
+  }
+}
+
+export async function resetLearnerPassword({
+  token,
+  new_password,
+  confirm_password,
+}) {
+  const endpoint = "/api/auth/reset-password";
+  try {
+    const res = await learnerHttp.post(endpoint, {
+      token,
+      new_password,
+      confirm_password,
+    });
+    return res.data;
+  } catch (err) {
+    throw normalizeApiError(err, `POST ${endpoint}`);
+  }
+}
+
 export async function fetchLearnerLeaves() {
   const endpoint = "/api/learner/leave";
   try {

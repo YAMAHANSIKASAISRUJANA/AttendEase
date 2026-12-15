@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { clearAuthSession, getStoredUser } from "./services/trainerApi";
+import { useSidebarDrawer } from "../hooks/useSidebarDrawer";
 import "./trainer.css";
 
 const NAV_ITEMS = [
@@ -43,7 +44,7 @@ function TrainerLayout({
   children,
 }) {
   const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useSidebarDrawer();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
@@ -82,7 +83,7 @@ function TrainerLayout({
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [setSidebarOpen]);
 
   function handleLogout() {
     clearAuthSession();

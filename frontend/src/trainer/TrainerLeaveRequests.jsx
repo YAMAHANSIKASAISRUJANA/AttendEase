@@ -479,42 +479,69 @@ function TrainerLeaveRequests() {
             </p>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="trainer-table">
-              <thead>
-                <tr>
-                  <th>Learner</th>
-                  <th>Phase / Batch</th>
-                  <th>Dates</th>
-                  <th>Approved By</th>
-                  <th>Reason</th>
-                </tr>
-              </thead>
-              <tbody>
-                {officialPermissions.map((perm) => (
-                  <tr key={perm.permission_id}>
-                    <td>
-                      <div className="cell-primary">{perm.learner_name}</div>
-                      <div className="cell-secondary">{perm.student_id}</div>
-                    </td>
-                    <td>
-                      {perm.phase_name} — {perm.batch_name}
-                    </td>
-                    <td>
-                      {formatDisplayDate(perm.start_date)} –{" "}
-                      {formatDisplayDate(perm.end_date)}
-                    </td>
-                    <td>
-                      <span className="status-pill status-success">
-                        {perm.approved_by_name}
-                      </span>
-                    </td>
-                    <td>{perm.reason || "—"}</td>
+          <>
+            <div className="table-wrap desktop-only-table">
+              <table className="trainer-table">
+                <thead>
+                  <tr>
+                    <th>Learner</th>
+                    <th>Phase / Batch</th>
+                    <th>Dates</th>
+                    <th>Approved By</th>
+                    <th>Reason</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {officialPermissions.map((perm) => (
+                    <tr key={perm.permission_id}>
+                      <td>
+                        <div className="cell-primary">{perm.learner_name}</div>
+                        <div className="cell-secondary">{perm.student_id}</div>
+                      </td>
+                      <td>
+                        {perm.phase_name} — {perm.batch_name}
+                      </td>
+                      <td>
+                        {formatDisplayDate(perm.start_date)} –{" "}
+                        {formatDisplayDate(perm.end_date)}
+                      </td>
+                      <td>
+                        <span className="status-pill status-success">
+                          {perm.approved_by_name}
+                        </span>
+                      </td>
+                      <td>{perm.reason || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mobile-card-list">
+              {officialPermissions.map((perm) => (
+                <div className="mobile-data-card" key={perm.permission_id}>
+                  <div className="mobile-card-top">
+                    <div>
+                      <strong>{perm.learner_name}</strong>
+                      <span className="cell-secondary">
+                        {perm.student_id} · {perm.phase_name} — {perm.batch_name}
+                      </span>
+                    </div>
+                    <span className="status-pill status-success">
+                      {perm.approved_by_name}
+                    </span>
+                  </div>
+                  <div className="history-mobile-meta">
+                    <span>
+                      Dates: {formatDisplayDate(perm.start_date)} –{" "}
+                      {formatDisplayDate(perm.end_date)}
+                    </span>
+                    {perm.reason && <span>Reason: {perm.reason}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </section>
 

@@ -1050,6 +1050,10 @@ def create_admin_trainer():
     if phone and not PHONE_PATTERN.match(phone):
         return jsonify({"error": "Enter a valid phone number (7-20 digits)."}), 400
 
+    raw_password = data.get("password")
+    if isinstance(raw_password, str) and raw_password.strip() != "" and len(raw_password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters."}), 400
+
     connection = get_db_connection()
     if not connection:
         return jsonify({"error": "Database connection unavailable."}), 503
@@ -1142,6 +1146,10 @@ def update_admin_trainer(trainer_id):
         return jsonify({"error": "Enter a valid email address."}), 400
     if phone and not PHONE_PATTERN.match(phone):
         return jsonify({"error": "Enter a valid phone number (7-20 digits)."}), 400
+
+    raw_password = data.get("password")
+    if isinstance(raw_password, str) and raw_password.strip() != "" and len(raw_password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters."}), 400
 
     connection = get_db_connection()
     if not connection:
@@ -1473,6 +1481,10 @@ def create_admin_learner():
 
     raw_password = data.get("password")
     if isinstance(raw_password, str) and raw_password.strip() != "" and len(raw_password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters."}), 400
+
+    raw_password = data.get("password")
+    if isinstance(raw_password, str) and raw_password.strip() != "" and len(raw_password) < 8:
         return jsonify({"error": "Initial password must be at least 8 characters."}), 400
 
     connection = get_db_connection()
@@ -1604,6 +1616,10 @@ def update_admin_learner(learner_id):
     if phone and not PHONE_PATTERN.match(phone):
         return jsonify({"error": "Enter a valid phone number (7-20 digits)."}), 400
 
+    raw_password = data.get("password")
+    if isinstance(raw_password, str) and raw_password.strip() != "" and len(raw_password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters."}), 400
+
     connection = get_db_connection()
     if not connection:
         return jsonify({"error": "Database connection unavailable."}), 503
@@ -1639,14 +1655,25 @@ def update_admin_learner(learner_id):
                 connection.rollback()
                 return jsonify({"error": "Registration number is already registered."}), 409
 
-        cursor.execute(
-            """
-            UPDATE users
-            SET full_name = %s, email = %s, phone = %s
-            WHERE user_id = %s
-            """,
-            (name, email, phone, learner["user_id"]),
-        )
+        if isinstance(raw_password, str) and raw_password.strip() != "":
+            password_hash = _hash_password(raw_password)
+            cursor.execute(
+                """
+                UPDATE users
+                SET full_name = %s, email = %s, phone = %s, password_hash = %s, must_change_password = FALSE
+                WHERE user_id = %s
+                """,
+                (name, email, phone, password_hash, learner["user_id"]),
+            )
+        else:
+            cursor.execute(
+                """
+                UPDATE users
+                SET full_name = %s, email = %s, phone = %s
+                WHERE user_id = %s
+                """,
+                (name, email, phone, learner["user_id"]),
+            )
         cursor.execute(
             """
             UPDATE learners

@@ -521,83 +521,141 @@ function AdminLeaveManagement() {
                 <p>No requests match the selected status or search filter.</p>
               </div>
             ) : (
-              <div className="table-wrap">
-                <table className="trainer-table">
-                  <thead>
-                    <tr>
-                      <th>Learner</th>
-                      <th>Phase / Batch</th>
-                      <th>Dates</th>
-                      <th>Reason</th>
-                      <th>Status</th>
-                      <th className="text-right">Decision</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {leaveRequests.map((req) => {
-                      const pill = getLeaveStatusPill(req.leave_status);
-                      return (
-                        <tr key={req.leave_id}>
-                          <td>
-                            <div className="cell-primary">
-                              {req.learner_name}
-                            </div>
-                            <div className="cell-secondary">
-                              {req.student_id} · {req.learner_email}
-                            </div>
-                          </td>
-                          <td>
-                            {req.phase_name} — {req.batch_name}
-                          </td>
-                          <td>
-                            {formatDisplayDate(req.start_date)} –{" "}
-                            {formatDisplayDate(req.end_date)}
-                          </td>
-                          <td className="reason-cell">{req.leave_reason}</td>
-                          <td>
-                            <span className={pill.className}>{pill.label}</span>
-                            {req.reviewer_remarks && (
+              <>
+                <div className="table-wrap desktop-only-table">
+                  <table className="trainer-table">
+                    <thead>
+                      <tr>
+                        <th>Learner</th>
+                        <th>Phase / Batch</th>
+                        <th>Dates</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                        <th className="text-right">Decision</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {leaveRequests.map((req) => {
+                        const pill = getLeaveStatusPill(req.leave_status);
+                        return (
+                          <tr key={req.leave_id}>
+                            <td>
+                              <div className="cell-primary">
+                                {req.learner_name}
+                              </div>
                               <div className="cell-secondary">
-                                {req.reviewer_remarks}
+                                {req.student_id} · {req.learner_email}
                               </div>
-                            )}
-                          </td>
-                          <td className="text-right">
-                            {req.leave_status === "PENDING" ? (
-                              <div className="table-actions">
-                                <button
-                                  type="button"
-                                  className="btn btn-xs btn-primary"
-                                  onClick={() =>
-                                    openDecisionModal(req, "APPROVED")
-                                  }
-                                >
-                                  <CheckCircle2 size={13} />
-                                  <span>Approve</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-xs btn-outline"
-                                  onClick={() =>
-                                    openDecisionModal(req, "REJECTED")
-                                  }
-                                >
-                                  <XCircle size={13} />
-                                  <span>Reject</span>
-                                </button>
-                              </div>
-                            ) : (
-                              <span className="cell-secondary">
-                                By {req.reviewer_name || "Admin"}
+                            </td>
+                            <td>
+                              {req.phase_name} — {req.batch_name}
+                            </td>
+                            <td>
+                              {formatDisplayDate(req.start_date)} –{" "}
+                              {formatDisplayDate(req.end_date)}
+                            </td>
+                            <td className="reason-cell">{req.leave_reason}</td>
+                            <td>
+                              <span className={pill.className}>
+                                {pill.label}
                               </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                              {req.reviewer_remarks && (
+                                <div className="cell-secondary">
+                                  {req.reviewer_remarks}
+                                </div>
+                              )}
+                            </td>
+                            <td className="text-right">
+                              {req.leave_status === "PENDING" ? (
+                                <div className="table-actions">
+                                  <button
+                                    type="button"
+                                    className="btn btn-xs btn-primary"
+                                    onClick={() =>
+                                      openDecisionModal(req, "APPROVED")
+                                    }
+                                  >
+                                    <CheckCircle2 size={13} />
+                                    <span>Approve</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-xs btn-outline"
+                                    onClick={() =>
+                                      openDecisionModal(req, "REJECTED")
+                                    }
+                                  >
+                                    <XCircle size={13} />
+                                    <span>Reject</span>
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="cell-secondary">
+                                  By {req.reviewer_name || "Admin"}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mobile-card-list">
+                  {leaveRequests.map((req) => {
+                    const pill = getLeaveStatusPill(req.leave_status);
+                    return (
+                      <div className="mobile-data-card" key={req.leave_id}>
+                        <div className="mobile-card-top">
+                          <div>
+                            <strong>{req.learner_name}</strong>
+                            <span className="cell-secondary">
+                              {req.student_id} · {req.phase_name} —{" "}
+                              {req.batch_name}
+                            </span>
+                          </div>
+                          <span className={pill.className}>{pill.label}</span>
+                        </div>
+                        <div className="history-mobile-meta">
+                          <span>
+                            Dates: {formatDisplayDate(req.start_date)} –{" "}
+                            {formatDisplayDate(req.end_date)}
+                          </span>
+                          <span>Reason: {req.leave_reason}</span>
+                          {req.reviewer_remarks && (
+                            <span>Remarks: {req.reviewer_remarks}</span>
+                          )}
+                        </div>
+                        {req.leave_status === "PENDING" ? (
+                          <div className="mobile-card-actions">
+                            <button
+                              type="button"
+                              className="btn btn-xs btn-primary"
+                              onClick={() => openDecisionModal(req, "APPROVED")}
+                            >
+                              <CheckCircle2 size={13} />
+                              <span>Approve</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-xs btn-outline"
+                              onClick={() => openDecisionModal(req, "REJECTED")}
+                            >
+                              <XCircle size={13} />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="cell-secondary">
+                            Reviewed by {req.reviewer_name || "Admin"}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </section>
         ) : (

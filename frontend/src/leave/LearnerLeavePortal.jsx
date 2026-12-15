@@ -13,12 +13,14 @@ import {
   Loader2,
   Lock,
   LogIn,
-  LogOut,
   Mail,
   Send,
   ShieldCheck,
   X,
+  XCircle,
 } from "lucide-react";
+import LearnerLayout from "../learner/LearnerLayout";
+import { cancelLearnerLeave } from "../learner/services/learnerApi";
 import {
   clearLearnerSession,
   fetchLearnerLeaveDetail,
@@ -31,7 +33,7 @@ import {
 } from "./leaveApi";
 import "../trainer/trainer.css";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LEARNER_LOGIN_PATTERN = /^([^\s@]+@[^\s@]+|[a-zA-Z0-9._-]{2,})$/;
 
 function getTodayLocalIso() {
   const now = new Date();
@@ -91,9 +93,9 @@ export function LearnerLogin() {
     e.preventDefault();
     setServerError("");
     const errs = {};
-    if (!email.trim()) errs.email = "Email address is required.";
-    else if (!EMAIL_PATTERN.test(email.trim()))
-      errs.email = "Enter a valid email address.";
+    if (!email.trim()) errs.email = "Email or Learner ID is required.";
+    else if (!LEARNER_LOGIN_PATTERN.test(email.trim()))
+      errs.email = "Enter a valid email address or Learner ID.";
     if (!password) errs.password = "Password is required.";
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) return;
@@ -106,7 +108,12 @@ export function LearnerLogin() {
         return;
       }
       setLearnerSession(data.token, data.user || null);
-      navigate("/learner/leaves", { replace: true });
+      const mustChange = Boolean(
+        data?.must_change_password ?? data?.user?.must_change_password
+      );
+      navigate(mustChange ? "/learner/change-password" : "/learner", {
+        replace: true,
+      });
     } catch (err) {
       setServerError(err?.message || "Unable to sign in.");
     } finally {
@@ -151,7 +158,7 @@ export function LearnerLogin() {
 
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
             <div className="auth-field">
-              <label htmlFor="learner-email">Email Address</label>
+              <label htmlFor="learner-email">Email or Learner ID</label>
               <div
                 className={`auth-input-wrap ${
                   fieldErrors.email ? "has-error" : ""
@@ -160,8 +167,10 @@ export function LearnerLogin() {
                 <Mail size={17} className="auth-input-icon" />
                 <input
                   id="learner-email"
-                  type="email"
-                  placeholder="learner@calibo.ai"
+                  type="text"
+                  inputMode="email"
+                  autoComplete="username"
+                  placeholder="learner@calibo.ai or Learner ID"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={submitting}
@@ -200,6 +209,25 @@ export function LearnerLogin() {
               {fieldErrors.password && (
                 <span className="auth-field-error">{fieldErrors.password}</span>
               )}
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  marginTop: 6,
+                }}
+              >
+                <Link
+                  to="/learner/forgot-password"
+                  style={{
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    color: "var(--tr-violet-600)",
+                    textDecoration: "none",
+                  }}
+                >
+                  Forgot Password?
+                </Link>
+              </div>
             </div>
 
             <button
@@ -215,7 +243,7 @@ export function LearnerLogin() {
               ) : (
                 <>
                   <LogIn size={18} />
-                  <span>Sign in to Leave Portal</span>
+                  <span>Sign in to Learner Portal</span>
                 </>
               )}
             </button>
@@ -254,12 +282,14 @@ function LearnerLeavePortal() {
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
 
-  // History filter + detail modal
+  // History filter + detail & cancel modals
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailData, setDetailData] = useState(null);
   const [detailError, setDetailError] = useState("");
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     if (!getLearnerToken()) {
@@ -286,6 +316,10 @@ function LearnerLeavePortal() {
       })
       .catch((err) => {
         if (!isMounted) return;
+        if (err?.mustChangePassword) {
+          navigate("/learner/change-password", { replace: true });
+          return;
+        }
         if (err?.status === 401 || err?.status === 403) {
           clearLearnerSession();
           navigate("/learner/login", { replace: true });
@@ -366,9 +400,23 @@ function LearnerLeavePortal() {
     }
   }
 
-  function handleLogout() {
-    clearLearnerSession();
-    navigate("/", { replace: true });
+  async function handleConfirmCancel() {
+    if (!cancelTarget) return;
+    setCancelling(true);
+    setFormError("");
+    setFormSuccess("");
+    try {
+      const res = await cancelLearnerLeave(cancelTarget.leave_id);
+      setCancelTarget(null);
+      setFormSuccess(res?.message || "Leave application cancelled successfully.");
+      setLoading(true);
+      setReloadTick((t) => t + 1);
+    } catch (err) {
+      setCancelTarget(null);
+      setFormError(err?.message || "Unable to cancel leave application.");
+    } finally {
+      setCancelling(false);
+    }
   }
 
   const displayName = learner?.name || cachedUser?.name || "Learner";
@@ -376,40 +424,11 @@ function LearnerLeavePortal() {
     learner?.student_id || cachedUser?.learner_code || "—";
 
   return (
-    <div className="portal-shell">
-      <header className="trainer-topbar">
-        <div className="topbar-left">
-          <div className="topbar-logo-compact">
-            <div className="brand-mark small" aria-hidden="true">
-              <GraduationCap size={16} />
-            </div>
-            <span>Calibo AttendEase</span>
-          </div>
-          <div className="topbar-title-group">
-            <h1 className="topbar-title">Learner Leave Portal</h1>
-            <span className="topbar-subtitle">
-              Apply for leave &amp; track review status
-            </span>
-          </div>
-        </div>
-
-        <div className="topbar-right">
-          <div className="portal-user-pill">
-            <strong>{displayName}</strong>
-            <span>{displayId}</span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline"
-            onClick={handleLogout}
-          >
-            <LogOut size={15} />
-            <span>Logout</span>
-          </button>
-        </div>
-      </header>
-
-      <main className="trainer-main">
+    <LearnerLayout
+      title="Leave & Permissions"
+      subtitle="Apply for leave, cancel pending requests & track approvals"
+      learnerProfile={learner}
+    >
         {/* Learner Identity Card */}
         <section className="page-intro-card">
           <div>
@@ -636,14 +655,26 @@ function LearnerLeavePortal() {
                           <span>
                             Applied: {formatDisplayDate(app.applied_at)}
                           </span>
-                          <button
-                            type="button"
-                            className="btn btn-xs btn-outline"
-                            onClick={() => handleOpenDetail(app.leave_id)}
-                          >
-                            <Eye size={12} />
-                            <span>Details</span>
-                          </button>
+                          <div className="table-actions">
+                            <button
+                              type="button"
+                              className="btn btn-xs btn-outline"
+                              onClick={() => handleOpenDetail(app.leave_id)}
+                            >
+                              <Eye size={12} />
+                              <span>Details</span>
+                            </button>
+                            {app.leave_status === "PENDING" && (
+                              <button
+                                type="button"
+                                className="btn btn-xs btn-secondary-light"
+                                onClick={() => setCancelTarget(app)}
+                              >
+                                <XCircle size={12} />
+                                <span>Cancel</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </li>
                     );
@@ -686,7 +717,6 @@ function LearnerLeavePortal() {
             )}
           </div>
         </section>
-      </main>
 
       {detailModalOpen && (
         <div
@@ -761,7 +791,59 @@ function LearnerLeavePortal() {
           </div>
         </div>
       )}
-    </div>
+
+      {cancelTarget && (
+        <div
+          className="trainer-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !cancelling && setCancelTarget(null)}
+        >
+          <div className="trainer-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="trainer-modal-head">
+              <div>
+                <h3>Cancel Pending Leave Request?</h3>
+                <p>
+                  {formatDisplayDate(cancelTarget.start_date)} –{" "}
+                  {formatDisplayDate(cancelTarget.end_date)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="icon-action-btn"
+                onClick={() => setCancelTarget(null)}
+                disabled={cancelling}
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="confirm-note">
+              This will mark leave application #{cancelTarget.leave_id} as{" "}
+              <strong>CANCELLED</strong>.
+            </p>
+            <div className="trainer-modal-foot">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline"
+                onClick={() => setCancelTarget(null)}
+                disabled={cancelling}
+              >
+                Keep Request
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={handleConfirmCancel}
+                disabled={cancelling}
+              >
+                {cancelling ? "Cancelling..." : "Yes, Cancel Request"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </LearnerLayout>
   );
 }
 

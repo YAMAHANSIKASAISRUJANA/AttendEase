@@ -187,3 +187,70 @@ export async function toggleAdminLearnerStatus(learnerId, isActive) {
     throw normalizeApiError(err, `PATCH ${endpoint}`);
   }
 }
+
+export async function fetchDailyAttendanceReport(params = {}) {
+  const endpoint = "/api/admin/reports/daily";
+  try {
+    const res = await adminConsoleHttp.get(endpoint, { params });
+    return res.data;
+  } catch (err) {
+    throw normalizeApiError(err, `GET ${endpoint}`);
+  }
+}
+
+export async function fetchMonthlyAttendanceReport(params = {}) {
+  const endpoint = "/api/admin/reports/monthly";
+  try {
+    const res = await adminConsoleHttp.get(endpoint, { params });
+    return res.data;
+  } catch (err) {
+    throw normalizeApiError(err, `GET ${endpoint}`);
+  }
+}
+
+export async function fetchIndividualLearnerReport(learnerId, params = {}) {
+  const endpoint = `/api/admin/reports/learner/${learnerId}`;
+  try {
+    const res = await adminConsoleHttp.get(endpoint, { params });
+    return res.data;
+  } catch (err) {
+    throw normalizeApiError(err, `GET ${endpoint}`);
+  }
+}
+
+export async function fetchBatchAttendanceReport(params = {}) {
+  const endpoint = "/api/admin/reports/batch";
+  try {
+    const res = await adminConsoleHttp.get(endpoint, { params });
+    return res.data;
+  } catch (err) {
+    throw normalizeApiError(err, `GET ${endpoint}`);
+  }
+}
+
+export async function downloadAdminReportExport(params = {}) {
+  const endpoint = "/api/admin/reports/export";
+  try {
+    const res = await adminConsoleHttp.get(endpoint, {
+      params,
+      responseType: "blob",
+    });
+    const disposition = res.headers?.["content-disposition"] || "";
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    const ext = params.format === "xlsx" ? "xlsx" : "csv";
+    const filename =
+      (match && match[1]) || `${params.report_type || "attendance"}_report.${ext}`;
+
+    const url = window.URL.createObjectURL(res.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+    return filename;
+  } catch (err) {
+    throw normalizeApiError(err, `GET ${endpoint}`);
+  }
+}

@@ -54,7 +54,7 @@
   font-size: 14px;
   line-height: 1.5;
   text-align: left;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .trainer-layout *,
@@ -79,6 +79,8 @@
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
   z-index: 40;
   transition: transform 0.24s ease;
 }
@@ -557,7 +559,12 @@
   gap: 22px;
   max-width: 1440px;
   width: 100%;
+  min-width: 0;
   margin: 0 auto;
+}
+
+.trainer-main > * {
+  min-width: 0;
 }
 
 .trainer-toast {
@@ -866,6 +873,7 @@
 }
 
 .kpi-card {
+  min-width: 0;
   background: var(--tr-surface);
   border: 1px solid var(--tr-border);
   border-radius: var(--tr-radius-md);
@@ -1161,7 +1169,9 @@
 
 .table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .trainer-table {
@@ -1421,7 +1431,8 @@
 .search-input-wrap {
   position: relative;
   flex: 1;
-  min-width: 240px;
+  min-width: 200px;
+  max-width: 100%;
 }
 
 .search-input-icon {
@@ -1518,6 +1529,8 @@
 
 .filter-select {
   height: 40px;
+  max-width: 100%;
+  min-width: 0;
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--tr-border-strong);
@@ -1526,6 +1539,25 @@
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
+}
+
+.filter-toolbar .date-input {
+  height: 40px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 12px !important;
+  border-radius: 10px;
+  border: 1px solid var(--tr-border-strong);
+  background: var(--tr-canvas);
+  color: var(--tr-text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.filter-toolbar .date-input:focus {
+  outline: none;
+  border-color: var(--tr-violet-600);
 }
 
 .filter-select:focus {
@@ -1540,6 +1572,7 @@
 }
 
 .batch-card {
+  min-width: 0;
   background: var(--tr-surface);
   border: 1px solid var(--tr-border);
   border-radius: var(--tr-radius-lg);
@@ -1688,6 +1721,7 @@
 .roster-drawer {
   width: min(740px, 100vw);
   height: 100vh;
+  height: 100dvh;
   background: var(--tr-surface);
   display: flex;
   flex-direction: column;
@@ -2191,6 +2225,8 @@
 
 .trainer-modal {
   width: min(520px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   background: var(--tr-surface);
   border: 1px solid var(--tr-border);
   border-radius: var(--tr-radius-lg);
@@ -2678,6 +2714,7 @@
 .portal-shell {
   min-height: 100vh;
   width: 100%;
+  overflow-x: clip;
   background: var(--tr-canvas);
   color: var(--tr-text-primary);
   font-family: var(--tr-font);
@@ -2776,7 +2813,7 @@
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .trainer-sidebar {
     position: fixed;
     left: 0;
@@ -2827,7 +2864,7 @@
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 767px) {
   .trainer-topbar {
     padding: 12px 16px;
   }
@@ -2872,6 +2909,52 @@
     gap: 18px;
   }
 
+  .panel-header {
+    flex-wrap: wrap;
+  }
+
+  .filter-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .filter-toolbar .search-input-wrap,
+  .filter-toolbar .filter-select,
+  .filter-toolbar .date-input,
+  .filter-toolbar .btn {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .attendance-action-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .attendance-action-bar .search-input-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .status-seg-btn {
+    min-height: 36px;
+    padding: 7px 11px;
+  }
+
+  .status-segmented.mobile-wrap {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+
+  .status-segmented.mobile-wrap .status-seg-btn {
+    width: 100%;
+    min-height: 40px;
+    text-align: center;
+  }
+
   .desktop-only-table {
     display: none;
   }
@@ -2884,8 +2967,12 @@
     display: none;
   }
 
+  .topbar-dropdown {
+    max-width: calc(100vw - 24px);
+  }
+
   .notif-dropdown {
-    width: min(300px, calc(100vw - 32px));
+    width: min(300px, calc(100vw - 24px));
     right: -46px;
   }
 
@@ -2938,10 +3025,92 @@
   .selected-meta-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .pagination-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .trainer-topbar {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .topbar-left {
+    gap: 8px;
+  }
+
+  .topbar-logo-compact {
+    display: none;
+  }
+
+  .topbar-right {
+    gap: 8px;
+  }
+
+  .trainer-main {
+    padding: 12px;
+    gap: 14px;
+  }
+
+  .panel-card {
+    padding: 14px;
+  }
+
+  .welcome-banner {
+    padding: 16px 14px;
+  }
+
+  .welcome-actions {
+    width: 100%;
+  }
+
+  .welcome-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .trainer-modal {
+    padding: 16px 14px;
+  }
+
+  .trainer-modal-foot {
+    flex-wrap: wrap;
+  }
+
+  .trainer-modal-foot .btn {
+    flex: 1 1 auto;
+  }
+
+  .confirm-detail-row {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
 }
 
 @media (max-width: 420px) {
-  .kpi-grid {
+  .kpi-grid,
+  .attendance-summary-grid,
+  .selected-meta-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trainer-sidebar,
+  .kpi-card,
+  .batch-card,
+  .btn,
+  .status-seg-btn,
+  .sidebar-link,
+  .compact-list-item,
+  .icon-action-btn,
+  .profile-trigger {
+    transition: none !important;
+  }
+
+  .spin-icon {
+    animation: none !important;
   }
 }

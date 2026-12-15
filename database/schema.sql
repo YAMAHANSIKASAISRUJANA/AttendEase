@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
     role ENUM('ADMIN', 'TRAINER', 'LEARNER') NOT NULL,
     phone VARCHAR(20),
     is_active BOOLEAN DEFAULT TRUE,
+    must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP
@@ -486,6 +487,26 @@ CREATE TABLE IF NOT EXISTS activity_log (
 
     FOREIGN KEY (actor_user_id) REFERENCES users(user_id)
         ON DELETE SET NULL
+);
+
+-- ============================================================
+-- 19. PASSWORD RESET TOKENS
+-- Stores SHA-256 hashes of one-time password reset tokens
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    token_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL UNIQUE,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME NULL,
+    is_used BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (user_id) REFERENCES users(user_id)
+        ON DELETE CASCADE,
+
+    INDEX idx_reset_token_user (user_id, is_used, expires_at)
 );
 
 -- ============================================================

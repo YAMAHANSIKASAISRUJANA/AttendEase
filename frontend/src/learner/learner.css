@@ -1,0 +1,255 @@
+/* Complementary styles for the Learner Workspace reusing trainer.css tokens */
+
+.learner-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.learner-profile-field {
+  background: var(--tr-lavender-50);
+  border: 1px solid var(--tr-border);
+  border-radius: var(--tr-radius-sm);
+  padding: 10px 14px;
+}
+
+.learner-profile-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tr-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 3px;
+}
+
+.learner-profile-val {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--tr-text-primary);
+  word-break: break-word;
+}
+
+.learner-chart-box {
+  height: 230px;
+  width: 100%;
+  min-width: 0;
+  position: relative;
+}
+
+/* Monthly Attendance Calendar */
+.learner-cal-weekdays,
+.learner-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.learner-cal-weekday {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tr-text-secondary);
+  padding: 6px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.learner-cal-empty {
+  min-height: 76px;
+}
+
+.learner-cal-day {
+  min-height: 76px;
+  border-radius: var(--tr-radius-md);
+  border: 1px solid var(--tr-border);
+  background: var(--tr-surface);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition:
+    transform 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.learner-cal-day:hover {
+  transform: translateY(-2px);
+  border-color: var(--tr-violet-500);
+  box-shadow: 0 6px 14px -8px rgba(76, 29, 149, 0.2);
+}
+
+.learner-cal-day.is-selected {
+  outline: 2px solid var(--tr-violet-600);
+  outline-offset: 1px;
+}
+
+.learner-cal-num {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--tr-text-primary);
+}
+
+.learner-cal-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.learner-cal-day.st-present {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.learner-cal-day.st-present .learner-cal-tag {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.learner-cal-day.st-absent {
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+.learner-cal-day.st-absent .learner-cal-tag {
+  background: #ffe4e6;
+  color: #9f1239;
+}
+
+.learner-cal-day.st-late {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+.learner-cal-day.st-late .learner-cal-tag {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.learner-cal-day.st-leave {
+  background: var(--tr-lavender-50);
+  border-color: var(--tr-lavender-200);
+}
+.learner-cal-day.st-leave .learner-cal-tag {
+  background: var(--tr-lavender-100);
+  color: var(--tr-violet-700);
+}
+
+.learner-cal-day.st-holiday {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+}
+.learner-cal-day.st-holiday .learner-cal-tag {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.learner-cal-day.st-unmarked .learner-cal-tag {
+  background: #f4f4f6;
+  color: var(--tr-text-muted);
+}
+
+.learner-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--tr-border);
+}
+
+.learner-cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--tr-text-secondary);
+}
+
+.learner-cal-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.learner-cal-swatch.present { background: #dcfce7; }
+.learner-cal-swatch.absent { background: #ffe4e6; }
+.learner-cal-swatch.late { background: #fef3c7; }
+.learner-cal-swatch.leave { background: var(--tr-lavender-100); }
+.learner-cal-swatch.holiday { background: #e0e7ff; }
+.learner-cal-swatch.unmarked { background: #f4f4f6; }
+
+@media (max-width: 1023px) {
+  .learner-profile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .learner-profile-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .learner-chart-box {
+    height: 205px;
+  }
+
+  .learner-cal-weekdays,
+  .learner-cal-grid {
+    gap: 5px;
+  }
+
+  .learner-cal-day,
+  .learner-cal-empty {
+    min-height: 58px;
+  }
+
+  .learner-cal-day {
+    padding: 6px;
+  }
+
+  .learner-cal-tag {
+    font-size: 9.5px;
+    padding: 1px 4px;
+  }
+}
+
+@media (max-width: 420px) {
+  .learner-cal-weekdays,
+  .learner-cal-grid {
+    gap: 3px;
+  }
+
+  .learner-cal-weekday {
+    font-size: 10.5px;
+    padding: 4px 0;
+  }
+
+  .learner-cal-day,
+  .learner-cal-empty {
+    min-height: 48px;
+  }
+
+  .learner-cal-day {
+    padding: 4px 3px;
+    border-radius: 8px;
+  }
+
+  .learner-cal-num {
+    font-size: 12px;
+  }
+
+  .learner-cal-tag {
+    font-size: 8.5px;
+    padding: 1px 3px;
+  }
+}

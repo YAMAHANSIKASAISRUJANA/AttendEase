@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
+  BarChart3,
   CalendarClock,
   ChevronDown,
   GraduationCap,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { clearAdminSession, getAdminUser } from "./services/adminApi";
+import { useSidebarDrawer } from "../hooks/useSidebarDrawer";
 import "../trainer/trainer.css";
 import "./admin.css";
 
@@ -23,6 +25,7 @@ const ADMIN_NAV_ITEMS = [
   { to: "/admin/trainers", label: "Trainers", icon: UserCog },
   { to: "/admin/learners", label: "Learners", icon: Users },
   { to: "/admin/leaves", label: "Leave & Permissions", icon: CalendarClock },
+  { to: "/admin/reports", label: "Attendance Reports", icon: BarChart3 },
 ];
 
 function getInitials(name) {
@@ -38,7 +41,7 @@ function AdminLayout({
   children,
 }) {
   const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useSidebarDrawer();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileRef = useRef(null);
 
@@ -65,7 +68,7 @@ function AdminLayout({
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [setSidebarOpen]);
 
   function handleLogout() {
     clearAdminSession();

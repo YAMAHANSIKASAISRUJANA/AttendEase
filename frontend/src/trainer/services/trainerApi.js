@@ -102,6 +102,7 @@ export function normalizeApiError(error, endpointLabel) {
     return {
       kind: "auth",
       status,
+      mustChangePassword: Boolean(data?.must_change_password),
       endpoint: endpointLabel,
       message:
         data?.error ||

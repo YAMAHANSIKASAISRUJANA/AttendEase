@@ -149,71 +149,109 @@ def trainer_required(fn):
     return wrapper
 
 
+def _verify_learner_request(allow_password_change=False):
+    """Shared verification helper for @learner_required and password-change endpoints."""
+    payload, err_response = _decode_token_for_role("LEARNER")
+    if err_response:
+        return err_response
+
+    user_id = payload.get("user_id") or payload.get("sub")
+    connection = get_db_connection()
+    if not connection:
+        return jsonify({"error": "Database connection unavailable."}), 503
+
+    cursor = None
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT
+                u.user_id,
+                u.full_name,
+                u.email,
+                u.role,
+                u.is_active,
+                u.must_change_password,
+                l.learner_id,
+                l.learner_code
+            FROM users u
+            INNER JOIN learners l ON l.user_id = u.user_id
+            WHERE u.user_id = %s
+            LIMIT 1
+            """,
+            (user_id,),
+        )
+        learner = cursor.fetchone()
+    except mysql.connector.Error:
+        return jsonify({"error": "Failed to verify learner account."}), 500
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection.is_connected():
+            connection.close()
+
+    if not learner:
+        return jsonify({"error": "Forbidden. Learner profile not found."}), 403
+
+    if (
+        not learner.get("is_active")
+        or str(learner.get("role", "")).upper() != "LEARNER"
+    ):
+        return (
+            jsonify(
+                {
+                    "error": "Forbidden. Learner account is inactive or unauthorized."
+                }
+            ),
+            403,
+        )
+
+    must_change = bool(learner.get("must_change_password"))
+    if not allow_password_change and must_change:
+        return (
+            jsonify(
+                {
+                    "error": "Password change required before accessing the Learner Dashboard.",
+                    "must_change_password": True,
+                }
+            ),
+            403,
+        )
+
+    g.user_id = learner["user_id"]
+    g.learner_id = learner["learner_id"]
+    g.must_change_password = must_change
+    g.current_user = learner
+    return None
+
+
 def learner_required(fn):
     """
-    Verify JWT authentication and LEARNER role.
-    Attaches g.user_id, g.learner_id, and g.current_user on success.
+    Verify JWT authentication, LEARNER role, and completed password activation.
+    Attaches g.user_id, g.learner_id, g.must_change_password, and g.current_user.
     """
 
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        payload, err_response = _decode_token_for_role("LEARNER")
+        err_response = _verify_learner_request(allow_password_change=False)
         if err_response:
             return err_response
+        return fn(*args, **kwargs)
 
-        user_id = payload.get("user_id") or payload.get("sub")
-        connection = get_db_connection()
-        if not connection:
-            return jsonify({"error": "Database connection unavailable."}), 503
+    return wrapper
 
-        cursor = None
-        try:
-            cursor = connection.cursor(dictionary=True)
-            cursor.execute(
-                """
-                SELECT
-                    u.user_id,
-                    u.full_name,
-                    u.email,
-                    u.role,
-                    u.is_active,
-                    l.learner_id,
-                    l.learner_code
-                FROM users u
-                INNER JOIN learners l ON l.user_id = u.user_id
-                WHERE u.user_id = %s
-                LIMIT 1
-                """,
-                (user_id,),
-            )
-            learner = cursor.fetchone()
-        except mysql.connector.Error:
-            return jsonify({"error": "Failed to verify learner account."}), 500
-        finally:
-            if cursor is not None:
-                cursor.close()
-            if connection.is_connected():
-                connection.close()
 
-        if not learner:
-            return jsonify({"error": "Forbidden. Learner profile not found."}), 403
+def learner_password_change_required(fn):
+    """
+    Verify JWT authentication and LEARNER role, allowing accounts with
+    must_change_password = TRUE so they can change their own password.
+    """
 
-        if (
-            not learner.get("is_active")
-            or str(learner.get("role", "")).upper() != "LEARNER"
-        ):
-            return (
-                jsonify(
-                    {
-                        "error": "Forbidden. Learner account is inactive or unauthorized."
-                    }
-                ),
-                403,
-            )
-
-        g.user_id = learner["user_id"]
-        g.learner_id = learner["learner_id"]
-        g.current_user = learner
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        err_response = _verify_learner_request(allow_password_change=True)
+        if err_response:
+            return err_response
         return fn(*args, **kwargs)
 
     return wrapper

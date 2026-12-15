@@ -170,11 +170,10 @@ function AdminLearners() {
       return;
     }
     if (
-      !form.learner_id &&
       form.password.trim() &&
       form.password.length < 8
     ) {
-      setFormError("Initial password must be at least 8 characters.");
+      setFormError("Password must be at least 8 characters.");
       return;
     }
 
@@ -192,7 +191,7 @@ function AdminLearners() {
         academic_year: form.academic_year.trim() || undefined,
         college: form.college.trim() || undefined,
       };
-      if (!form.learner_id && form.password.trim()) {
+      if (form.password.trim()) {
         payload.password = form.password;
       }
 
@@ -664,23 +663,27 @@ function AdminLearners() {
                 </div>
               </div>
 
-              {!form.learner_id && (
-                <div className="control-field">
-                  <label htmlFor="lr-password">
-                    Initial Password (optional, min 8 characters)
-                  </label>
-                  <input
-                    id="lr-password"
-                    type="password"
-                    className="search-input"
-                    placeholder="Leave blank to generate a secure undisclosed hash"
-                    value={form.password}
-                    onChange={(e) =>
-                      setForm({ ...form, password: e.target.value })
-                    }
-                  />
-                </div>
-              )}
+              <div className="control-field">
+                <label htmlFor="lr-password">
+                  {form.learner_id
+                    ? "Activate / Reset Login Password (optional, min 8 characters)"
+                    : "Initial Password (optional, min 8 characters)"}
+                </label>
+                <input
+                  id="lr-password"
+                  type="password"
+                  className="search-input"
+                  placeholder={
+                    form.learner_id
+                      ? "Leave blank to keep existing password unchanged"
+                      : "Leave blank to generate a secure undisclosed hash"
+                  }
+                  value={form.password}
+                  onChange={(e) =>
+                    setForm({ ...form, password: e.target.value })
+                  }
+                />
+              </div>
 
               <div className="trainer-modal-foot">
                 <button
