@@ -1,7 +1,9 @@
 from datetime import date, datetime, timedelta
 
 import mysql.connector
-from flask import Blueprint, jsonify, request
+import csv
+import io
+from flask import Blueprint, jsonify, request, Response
 
 from config.database import get_db_connection
 from middleware.auth import admin_required
@@ -689,3 +691,315 @@ def get_batch_wise_report():
 
     finally:
         _close_db(cursor, connection)
+
+
+@reports_bp.route("/export/csv", methods=["GET"])
+@admin_required
+def export_attendance_csv():
+
+    filters, error = _get_report_filters()
+
+    if error:
+        return jsonify({"error": error}), 400
+
+    connection = get_db_connection()
+
+    if not connection:
+        return jsonify({"error": "Database connection unavailable."}), 503
+
+    cursor = None
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+
+        start_date = filters["start_date"]
+        end_date = filters["end_date"]
+        batch_id = filters["batch_id"]
+
+        sql = """
+            SELECT
+                a.attendance_id,
+                a.learner_id,
+                a.batch_id,
+                b.batch_name,
+                a.attendance_date,
+                a.attendance_status,
+                a.arrival_time,
+                a.absence_reason,
+                a.remarks
+            FROM attendance a
+            INNER JOIN batches b
+                ON a.batch_id = b.batch_id
+            WHERE a.attendance_date BETWEEN %s AND %s
+        """
+
+        params = [start_date, end_date]
+
+        if batch_id:
+            sql += " AND a.batch_id = %s"
+            params.append(batch_id)
+
+        sql += " ORDER BY a.attendance_date, a.batch_id, a.learner_id"
+
+        cursor.execute(sql, tuple(params))
+        records = cursor.fetchall()
+
+        output = io.StringIO()
+        output.write("\ufeff")
+
+        writer = csv.writer(output)
+
+        writer.writerow([
+            "Attendance ID",
+            "Learner ID",
+            "Batch ID",
+            "Batch Name",
+            "Attendance Date",
+            "Attendance Status",
+            "Arrival Time",
+            "Absence Reason",
+            "Remarks"
+        ])
+
+        for row in records:
+            writer.writerow([
+                row["attendance_id"],
+                row["learner_id"],
+                row["batch_id"],
+                row["batch_name"],
+                row["attendance_date"],
+                row["attendance_status"],
+                row["arrival_time"],
+                row["absence_reason"],
+                row["remarks"]
+            ])
+
+        filename = (
+            f"attendance_report_{start_date}_{end_date}.csv"
+        )
+
+        return Response(
+            output.getvalue(),
+            mimetype="text/csv",
+            headers={
+                "Content-Disposition":
+                    f'attachment; filename="{filename}"'
+            }
+        )
+
+    except mysql.connector.Error:
+        return jsonify({
+            "error": "Failed to export attendance report."
+        }), 500
+
+    finally:
+        _close_db(cursor, connection)
+
+# =========================
+# ADMIN HOLIDAY MANAGEMENT
+# =========================
+
+@reports_bp.route("/holidays", methods=["GET"])
+@admin_required
+def get_holidays():
+    connection = get_db_connection()
+    if not connection:
+        return jsonify({"error": "Database connection unavailable."}), 503
+
+    cursor = None
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT holiday_id, holiday_date, holiday_name, description
+            FROM holidays
+            ORDER BY holiday_date
+        """)
+
+        holidays = cursor.fetchall()
+
+        for holiday in holidays:
+            holiday["holiday_date"] = holiday["holiday_date"].isoformat()
+
+        return jsonify({
+            "total": len(holidays),
+            "holidays": holidays
+        }), 200
+
+    except mysql.connector.Error:
+        return jsonify({"error": "Failed to fetch holidays."}), 500
+
+    finally:
+        _close_db(cursor, connection)
+
+
+@reports_bp.route("/holidays", methods=["POST"])
+@admin_required
+def add_holiday():
+    data = request.get_json(silent=True) or {}
+
+    holiday_date = data.get("holiday_date")
+    holiday_name = data.get("holiday_name")
+    description = data.get("description")
+
+    if not holiday_date or not holiday_name:
+        return jsonify({
+            "error": "holiday_date and holiday_name are required."
+        }), 400
+
+    try:
+        parsed_date = datetime.strptime(
+            holiday_date, "%Y-%m-%d"
+        ).date()
+    except (ValueError, TypeError):
+        return jsonify({
+            "error": "holiday_date must use YYYY-MM-DD format."
+        }), 400
+
+    holiday_name = str(holiday_name).strip()
+    if not holiday_name or len(holiday_name) > 150:
+        return jsonify({
+            "error": "holiday_name must contain 1 to 150 characters."
+        }), 400
+
+    if description is not None:
+        description = str(description).strip()
+        if len(description) > 255:
+            return jsonify({
+                "error": "description cannot exceed 255 characters."
+            }), 400
+
+    connection = get_db_connection()
+    if not connection:
+        return jsonify({"error": "Database connection unavailable."}), 503
+
+    cursor = None
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            INSERT INTO holidays
+                (holiday_date, holiday_name, description)
+            VALUES (%s, %s, %s)
+        """, (parsed_date, holiday_name, description))
+
+        connection.commit()
+
+        return jsonify({
+            "message": "Holiday added successfully.",
+            "holiday_id": cursor.lastrowid
+        }), 201
+
+    except mysql.connector.IntegrityError:
+        connection.rollback()
+        return jsonify({
+            "error": "A holiday already exists for this date."
+        }), 409
+
+    except mysql.connector.Error:
+        connection.rollback()
+        return jsonify({"error": "Failed to add holiday."}), 500
+
+    finally:
+        _close_db(cursor, connection)
+
+
+@reports_bp.route("/holidays/<int:holiday_id>", methods=["PUT"])
+@admin_required
+def update_holiday(holiday_id):
+    data = request.get_json(silent=True) or {}
+
+    holiday_date = data.get("holiday_date")
+    holiday_name = data.get("holiday_name")
+    description = data.get("description")
+
+    if not holiday_date or not holiday_name:
+        return jsonify({
+            "error": "holiday_date and holiday_name are required."
+        }), 400
+
+    try:
+        parsed_date = datetime.strptime(
+            holiday_date, "%Y-%m-%d"
+        ).date()
+    except (ValueError, TypeError):
+        return jsonify({
+            "error": "holiday_date must use YYYY-MM-DD format."
+        }), 400
+
+    holiday_name = str(holiday_name).strip()
+    if not holiday_name or len(holiday_name) > 150:
+        return jsonify({
+            "error": "holiday_name must contain 1 to 150 characters."
+        }), 400
+
+    if description is not None:
+        description = str(description).strip()
+        if len(description) > 255:
+            return jsonify({
+                "error": "description cannot exceed 255 characters."
+            }), 400
+
+    connection = get_db_connection()
+    if not connection:
+        return jsonify({"error": "Database connection unavailable."}), 503
+
+    cursor = None
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            UPDATE holidays
+            SET holiday_date = %s,
+                holiday_name = %s,
+                description = %s
+            WHERE holiday_id = %s
+        """, (parsed_date, holiday_name, description, holiday_id))
+
+        if cursor.rowcount == 0:
+            connection.rollback()
+            return jsonify({"error": "Holiday not found."}), 404
+
+        connection.commit()
+        return jsonify({"message": "Holiday updated successfully."}), 200
+
+    except mysql.connector.IntegrityError:
+        connection.rollback()
+        return jsonify({
+            "error": "A holiday already exists for this date."
+        }), 409
+
+    except mysql.connector.Error:
+        connection.rollback()
+        return jsonify({"error": "Failed to update holiday."}), 500
+
+    finally:
+        _close_db(cursor, connection)
+
+
+@reports_bp.route("/holidays/<int:holiday_id>", methods=["DELETE"])
+@admin_required
+def delete_holiday(holiday_id):
+    connection = get_db_connection()
+    if not connection:
+        return jsonify({"error": "Database connection unavailable."}), 503
+
+    cursor = None
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            DELETE FROM holidays
+            WHERE holiday_id = %s
+        """, (holiday_id,))
+
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Holiday not found."}), 404
+
+        connection.commit()
+        return jsonify({"message": "Holiday deleted successfully."}), 200
+
+    except mysql.connector.Error:
+        connection.rollback()
+        return jsonify({"error": "Failed to delete holiday."}), 500
+
+    finally:
+        _close_db(cursor, connection)
+
+
