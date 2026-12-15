@@ -1,4 +1,4 @@
-
+from routes.reports_routes import reports_bp
 from flask import Flask
 from flask_cors import CORS
 
@@ -24,7 +24,7 @@ app.register_blueprint(trainer_bp)
 app.register_blueprint(learner_bp)
 app.register_blueprint(admin_leave_bp)
 app.register_blueprint(admin_bp)
-
+app.register_blueprint(reports_bp)
 
 # 4. Root route
 @app.route("/")
